@@ -107,7 +107,7 @@ function fox(x, y, s, dir, air = false, ready = true) {
   sprite(
     air
       ? ["kkppkk....kppkk", "kkkk.......kkkk"]
-      : [".kpwk.kpk.kpwk.kpk", ".kwwk.kkk.kwwk.kkk", ".kkkk.....kkkk"],
+      : [".kpwkpk.kpwkpk", ".kwwkkk.kwwkkk", ".kkkk...kkkk"],
     -9,
     -3,
   );
@@ -238,7 +238,9 @@ function motes() {
     let x = (random(i + 88) * W + t * (6 + (i % 15))) % W,
       y = (random(i + 155) * H + t * (7 + (i % 8)) + 10 * sin(t + i) + H) % H;
     g.globalAlpha = 0.62 + 0.35 * sin(t * 2 + i);
-    if (i % 3 === 0) {
+    if (l?.n >= 5 && l.n < 10) {
+      box(x, y, 2, 2, cream);
+    } else if (i % 3 === 0) {
       box(x, y, 4, 2, fire);
       box(x + round(sin(t * 4 + i) * 2), y - 1, 2, 3, "#ff912e");
     } else star(x, y, i % 7 ? 0 : 2, cream);

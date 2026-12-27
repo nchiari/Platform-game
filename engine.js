@@ -10,6 +10,7 @@ function level(n) {
       x,
       y: height,
       kind,
+      violet: n >= 10 && kind === "b" && dy < 120,
       w:
         w ||
         (j === steps.length - 1
@@ -67,8 +68,10 @@ function launch(l, x, y) {
   let p = l.p,
     air = p.ground < 0;
   if (air && !p.ready) return false;
-  if (air) p.ready = false;
-  else if (l.pads[p.ground].kind === "c") l.pads[p.ground].broken = true;
+  if (air) {
+    if (l.n >= 10) l.echo = echoPath(l);
+    p.ready = false;
+  } else if (l.pads[p.ground].kind === "c") l.pads[p.ground].broken = true;
   // Apunta al cruce descendente de la parábola con la altura indicada.
   let duration =
     0.45 + Math.sqrt((2 * (121.5 - clamp(y - p.y, -200, 117))) / 1200);
@@ -79,7 +82,37 @@ function launch(l, x, y) {
   l.jumps++;
   return true;
 }
+// La sombra continúa exactamente la parábola que Hibana abandona.
+// Calculamos su recorrido una sola vez, sin activar objetos durante el cálculo.
+function echoPath(l) {
+  const future = {
+    ...l,
+    p: { ...l.p },
+    pads: l.pads.map((a) => ({ ...a })),
+    echo: null,
+    enemies: [],
+  };
+  const path = [];
+  for (let i = 0; i < 200; i++) {
+    const event = tick(future, true);
+    path.push({ ...future.p });
+    if (event) break;
+  }
+  return { path, index: 0 };
+}
 function tick(l, preview = false) {
+  if (l.echo) {
+    let ghost = l.echo.path[l.echo.index++];
+    if (!ghost) l.echo = null;
+    else {
+      let q = l.pads[ghost.ground];
+      if (q?.kind === "b") q.lit = true;
+      if (!preview)
+        for (let light of l.lights)
+          if (Math.hypot(ghost.x - light.x, ghost.y + 12 - light.y) < 22)
+            light.got = true;
+    }
+  }
   let p = l.p,
     old = p.y,
     prev = l.time;
@@ -124,7 +157,7 @@ function tick(l, preview = false) {
   }
   if (p.ground >= 0) {
     let pad = l.pads[p.ground];
-    if (pad.kind === "b") pad.lit = true;
+    if (pad.kind === "b" && !pad.violet) pad.lit = true;
     if (
       pad.kind === "s" &&
       l.pads.slice(0, p.ground).every((q) => q.kind !== "b" || q.lit)
@@ -140,6 +173,7 @@ function locked(l) {
 function revive(l) {
   let pad = l.pads[l.checkpoint];
   l.falls++;
+  l.echo = null;
   Object.assign(l.p, {
     x: pad.x,
     y: pad.y,
@@ -151,7 +185,12 @@ function revive(l) {
   for (let q of l.pads) q.broken = false;
 }
 function predict(l, x, y) {
-  let copy = { ...l, p: { ...l.p }, pads: l.pads.map((a) => ({ ...a })) },
+  let copy = {
+      ...l,
+      echo: l.echo ? { ...l.echo } : null,
+      p: { ...l.p },
+      pads: l.pads.map((a) => ({ ...a })),
+    },
     points = [];
   if (!launch(copy, x, y)) return points;
   for (let k = 0; k < 230; k++) {

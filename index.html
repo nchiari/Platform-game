@@ -7,6 +7,10 @@
   />
   <meta name="theme-color" content="#071e30" />
   <title>Hibana · La última brasa</title>
+  <link rel="manifest" href="manifest.webmanifest" /><link
+    rel="icon"
+    href="icon192.png"
+  /><link rel="apple-touch-icon" href="icon192.png" />
   <style>
     @font-face {
       font-family: Pixel;
@@ -35,7 +39,7 @@
       height: 100%;
     }
     #sky {
-      background: url(valley.png) center center/cover;
+      background: url(valley.webp) center center/cover;
       transition: filter 0.8s;
     }
     canvas {
@@ -232,6 +236,22 @@
       .panel {
         padding: 0.8em;
         gap: 0.7em;
+      }
+    }
+    @media (orientation: portrait) {
+      #sky {
+        background-position: 54% center;
+      }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .panel {
+        animation: appear 0.24s ease-out;
+      }
+      @keyframes appear {
+        from {
+          transform: translateY(12px);
+          opacity: 0;
+        }
       }
     }
   </style>

@@ -86,7 +86,7 @@ function panel(name, html) {
   screen(name, '<div class="panel">' + html + "</div>");
 }
 function menu() {
-  sky.style.filter = "";
+  sky.style.backgroundImage = "";
   l = null;
   screen(
     "home",
@@ -138,6 +138,10 @@ const tips = [
   "",
   "El viento curva tu salto. Sigue los puntos al apuntar.",
 ];
+tips[10] =
+  "Solo tu sombra enciende campanas violetas. Salta hacia una y usa la brasa en pleno vuelo. La sombra seguirá tu primer arco.";
+tips[15] =
+  "Tu sombra también recoge luces. Mientras apuntas en el aire, su ruta aparece en violeta.";
 function start(n) {
   selected = n;
   l = level(n);
@@ -146,12 +150,8 @@ function start(n) {
   particles = [];
   msg = "";
   until = 0;
-  sky.style.filter = [
-    "",
-    "hue-rotate(35deg) brightness(.74)",
-    "hue-rotate(95deg) brightness(.72)",
-    "hue-rotate(182deg) saturate(1.25)",
-  ][Math.floor(n / 5)];
+  sky.style.backgroundImage =
+    "url(" + ["valley", "frost", "moon", "dusk"][Math.floor(n / 5)] + ".webp)";
   panel(
     "story",
     "<small>" +
@@ -218,6 +218,8 @@ function hud() {
     l.pads.some((q) => q.kind === "b" && !q.lit && q.y < p.y - 120)
   )
     text = "Falta una campana abajo · Pausa para volver";
+  if (!text && l.pads[p.ground]?.violet && !l.pads[p.ground].lit)
+    text = "Salta en vertical y usa la brasa antes de caer";
   if (hint.textContent !== text) hint.textContent = text;
   hint.hidden = !text;
 }
@@ -236,6 +238,7 @@ function pause() {
       (l.n ? " La brasa ✦ permite repetirlo en el aire." : "") +
       " Recoge las tres luces y alcanza el portal.</p>" +
       button("play", "Seguir") +
+      (locked(l) ? button("back", "Volver a la bandera", "link") : "") +
       '<div class="row">' +
       button("restart", "Reiniciar", "") +
       button("map", "Niveles", "") +
@@ -339,6 +342,12 @@ ui.onclick = (e) => {
     start: () => start(save.open),
     play,
     pause,
+    back: () => {
+      revive(l);
+      cam = l.p.y;
+      trail = [];
+      play();
+    },
     restart: () => {
       start(selected);
       play();
@@ -369,7 +378,14 @@ function update() {
     air = p.ground < 0,
     lights = l.lights.filter((q) => q.got).length,
     check = l.checkpoint;
+  let shadowTarget = l.echo && l.pads[l.echo.path[l.echo.index]?.ground];
+  let ring = shadowTarget?.kind === "b" && !shadowTarget.lit;
   let event = tick(l);
+  if (ring) {
+    sound(1060, 0.74, 840);
+    notice("Tu sombra tocó la campana");
+    burst(shadowTarget.x, shadowTarget.y + 15, "#e688ff", 28);
+  }
   if (air) {
     trail.push([p.x, p.y]);
     if (trail.length > 15) trail.shift();
@@ -385,10 +401,10 @@ function update() {
     delay = 0.55;
     return;
   }
-  if (air && event) {
+  if ((air && event) || event === "win") {
     burst(p.x, p.y, cream, 7);
     let q = l.pads[p.ground];
-    if (q.kind === "b") {
+    if (q.kind === "b" && q.lit) {
       sound(880, 0.7, 875);
       notice(locked(l) ? "Campana encendida" : "¡Portal abierto!");
     } else if (l.checkpoint > check) {
@@ -428,7 +444,11 @@ function scene() {
     if (i === l.pads.length - 1) gate(x, y, !locked(l));
     rock(x, y, pad.w, i === 0 ? 78 : 26, pad.y, pad.kind);
     if (pad.kind === "b") {
-      let c = pad.lit ? aqua : gold;
+      let c = pad.lit ? aqua : pad.violet ? "#e98bff" : gold;
+      if (pad.violet && !pad.lit) {
+        glow(x, y - 20, 34, "#bd17ffdb");
+        star(x, y - 39, 5, "#ffbaff");
+      }
       glow(x, y - 18, 24, pad.lit ? "#3eff9899" : "#ff922799");
       box(x - 8, y - 28, 16, 19, ink);
       box(x - 5, y - 31, 10, 5, ink);
@@ -485,7 +505,24 @@ function scene() {
       p.ready ? "#ffb442aa" : "#72fce7ac",
     );
   if (mode !== "fall") fox(sx(p.x), sy(p.y), 1.6, p.dir, p.ground < 0, p.ready);
+  if (l.echo) {
+    const a = l.echo.path[l.echo.index];
+    if (a) {
+      g.save();
+      g.globalAlpha = 0.72;
+      glow(sx(a.x), sy(a.y) - 15, 35, "#c053ffef");
+      fox(sx(a.x), sy(a.y), 1.6, a.dir, true, false);
+      g.restore();
+    }
+  }
   if (aim) {
+    if (l.n >= 10 && p.ground < 0) {
+      const path = echoPath(l).path;
+      for (let j = 0; j < path.length; j += 5)
+        box(sx(path[j].x) - 2, sy(path[j].y) - 2, 5, 5, "#ef89ff");
+      let end = path.at(-1);
+      star(sx(end.x), sy(end.y), 9, "#ef89ff");
+    }
     if (p.ground < 0) {
       glow(sx(p.x), sy(p.y), 32, "#ff932897");
       box(sx(p.x) - 22, sy(p.y), 44, 3, gold);
@@ -608,3 +645,5 @@ function frame(now) {
 }
 menu();
 requestAnimationFrame(frame);
+if ("serviceWorker" in navigator && location.protocol !== "file:")
+  navigator.serviceWorker.register("./sw.js").catch(() => {});

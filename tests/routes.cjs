@@ -39,7 +39,7 @@ for (let n = 0; n < 20; n++) {
         for (let offset of [0, 20, -20, 32, -32]) {
           let c = structuredClone(l);
           let e = simulate(c, j, wait, boost, offset);
-          if (!e) continue;
+          if (!e || (c.pads[j].violet && !c.pads[j].lit)) continue;
           let value =
             c.lights.filter((q) => q.got).length * 100 -
             Math.abs(offset) -
