@@ -63,6 +63,35 @@ const assert = require("node:assert/strict");
     await tap("start");
     await tap("play");
     assert.equal(await p.evaluate(() => l.n), 1);
+    // Una partida de prueba completa permite revisar los epílogos sin saltarse
+    // el bloqueo de la tercera opción cuando falta una luz.
+    await p.evaluate(() => {
+      save.open = 19;
+      for (let n = 0; n < 20; n++)
+        save.best[n] = { stars: n === 0 ? 2 : 3, jumps: 15 };
+      persist();
+    });
+    await p.reload();
+    await tap("map");
+    await tap("finals");
+    assert.equal(await p.locator("[data-act=all]").count(), 0);
+    await tap("sun");
+    await p.waitForTimeout(300);
+    await tap("map");
+    await tap("finals");
+    await tap("hand");
+    await p.waitForTimeout(300);
+    await p.evaluate(() => {
+      save.best[0].stars = 3;
+      persist();
+    });
+    await p.setViewportSize({ width: 320, height: 568 });
+    await tap("map");
+    await tap("finals");
+    await tap("all");
+    await p.waitForTimeout(300);
+    assert.equal(await p.evaluate(() => save.endings.length), 3);
+    await tap("home");
     assert.deepEqual(errors, []);
     console.log(
       "Touch, air jump, progression, settings, rotation and offline reload passed",

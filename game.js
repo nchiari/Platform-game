@@ -56,7 +56,8 @@ let mode = "home",
   delay = 0,
   msg = "",
   until = 0,
-  lastHint,
+  finale,
+  finaleStart,
   selected = 0;
 let total = () => Object.values(save.best).reduce((a, b) => a + b.stars, 0);
 const num = (i) => String(i + 1).padStart(2, "0");
@@ -76,9 +77,12 @@ function button(id, label, cls = "primary", sym = "") {
 }
 function screen(name, html) {
   mode = name;
+  ui.dataset.screen = name;
   aim = null;
   ui.innerHTML = html;
-  ui.style.background = ["home", "play", "fall", "clear"].includes(name)
+  ui.style.background = ["home", "play", "fall", "clear", "ending"].includes(
+    name,
+  )
     ? ""
     : "#04182a88";
 }
@@ -125,6 +129,9 @@ function map() {
         )
         .join("") +
       "</div>" +
+      (save.best[19]
+        ? button("finals", "Finales · " + save.endings.length + " / 3", "link")
+        : "") +
       button("home", "Inicio", "link", "home"),
   );
 }
@@ -283,6 +290,7 @@ function win() {
   );
 }
 function choice() {
+  sky.style.backgroundImage = "url(dusk.webp)";
   panel(
     "choice",
     "<small>LA ÚLTIMA BRASA</small><h1>¿Dónde la dejo?</h1><p>El sol abrió la boca. Mi sombra, la mano.</p>" +
@@ -294,6 +302,10 @@ function choice() {
   );
 }
 function ending(id) {
+  finale = id;
+  finaleStart = t;
+  sky.style.backgroundImage =
+    "url(" + { sun: "valley", hand: "frost", all: "moon" }[id] + ".webp)";
   if (!save.endings.includes(id)) save.endings.push(id);
   persist();
   let [title, copy] = {
@@ -338,6 +350,7 @@ ui.onclick = (e) => {
   if (/^n\d+$/.test(a)) return start(+a.slice(1));
   const actions = {
     home: menu,
+    finals: choice,
     map,
     start: () => start(save.open),
     play,
@@ -515,6 +528,13 @@ function scene() {
       g.restore();
     }
   }
+  if (!aim && p.ground < 0 && p.ready && Math.abs(p.vy) < 210) {
+    let x = sx(p.x),
+      y = sy(p.y) + 4;
+    glow(x, y, 23, "#ff812592");
+    for (let i = -2; i <= 2; i++)
+      star(x + i * 8, y + Math.abs(i) * 2, 1, cream);
+  }
   if (aim) {
     if (l.n >= 10 && p.ground < 0) {
       const path = echoPath(l).path;
@@ -528,6 +548,10 @@ function scene() {
       box(sx(p.x) - 22, sy(p.y), 44, 3, gold);
     }
     let dots = predict(l, aim.x, aim.y);
+    if (p.ground >= 0 && p.ready && aim.y - p.y > 121 && dots.length > 13) {
+      let apex = dots[13];
+      ember(sx(apex.x), sy(apex.y) - 10);
+    }
     for (let [i, a] of dots.entries()) {
       let x = sx(a.x),
         y = sy(a.y),
@@ -578,6 +602,7 @@ canvas.onpointermove = (e) => {
 };
 canvas.onpointerup = (e) => {
   if (aim?.id !== e.pointerId || mode !== "play") return;
+  aim = point(e);
   let p = l.p,
     air = p.ground < 0;
   if (launch(l, aim.x, aim.y)) {
@@ -586,7 +611,10 @@ canvas.onpointerup = (e) => {
   }
   aim = null;
 };
-canvas.onpointercancel = () => (aim = null);
+canvas.onpointercancel = (e) => {
+  if (aim?.id === e.pointerId) aim = null;
+};
+addEventListener("resize", () => (aim = null));
 canvas.oncontextmenu = (e) => e.preventDefault();
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
@@ -609,9 +637,12 @@ function frame(now) {
   t += d;
   g.clearRect(0, 0, W, H);
   if (mode === "home") home();
+  else if (mode === "ending") epilogue(finale, t - finaleStart);
   else if (l && mode !== "map") {
     if (mode === "play" && !aim) {
-      acc += d * (save.calm || l.n === 1 ? 0.7 : 1);
+      const focus =
+        l.n === 1 && l.p.ready && l.p.ground < 0 && Math.abs(l.p.vy) < 180;
+      acc += d * (focus ? 0.42 : save.calm ? 0.7 : 1);
       while (acc >= dt && mode === "play") {
         acc -= dt;
         update();

@@ -338,3 +338,45 @@ function home() {
   motes();
   title();
 }
+
+// El último plano cambia con la decisión y queda disponible en el mapa.
+function epilogue(id, elapsed) {
+  const side = W / H > 1.3,
+    x = side ? W * 0.25 : W * 0.5,
+    y = side ? H * 0.65 : H * 0.32;
+  const progress = Math.min(1, elapsed / 2.5),
+    ease = 1 - (1 - progress) ** 3;
+  const light = id === "sun",
+    village = id === "all";
+  const ground = round(y);
+  box(0, ground, W, H, ink);
+  rock(W * 0.5, ground, W, 54, 93);
+  if (village) {
+    for (let i = 0; i < 60; i++) {
+      let a = x + (random(i + 61) - 0.5) * Math.min(450, W),
+        b = ground - 15 - ease * (random(i + 36) * y + 25) + sin(t * 2 + i) * 6;
+      glow(a, b, 13, "#ffb444ac");
+      star(a, b, 2, gold);
+    }
+  } else if (light) {
+    let a = x + 36 * ease,
+      b = y - 80 - 90 * ease;
+    glow(a, b, 140, "#ffbf57ce");
+    for (let j = -28; j <= 28; j++) {
+      let w = Math.sqrt(784 - j * j);
+      box(a - w, b + j, w * 2, 1, cream);
+    }
+  } else {
+    box(x + 108, y - 146, 12, 146, ink);
+    box(x + 60, y - 140, 94, 8, ink);
+    lamp(x + 78, y - 86, 1.45);
+  }
+  fox(x - (light ? 0 : 34), ground, 3, 1, false, false);
+  if (!light) {
+    g.save();
+    g.globalAlpha = village ? 1 : 0.64;
+    fox(x + 94 - 60 * ease, ground, 3, -1, false, !village);
+    g.restore();
+  }
+  motes();
+}

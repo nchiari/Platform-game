@@ -254,6 +254,24 @@
         }
       }
     }
+    main[data-screen="ending"] {
+      justify-content: flex-end;
+      padding-bottom: max(4vh, env(safe-area-inset-bottom));
+    }
+    main[data-screen="ending"] .panel {
+      max-height: 61vh;
+    }
+    @media (min-aspect-ratio: 13/10) {
+      main[data-screen="ending"] {
+        align-items: flex-end;
+        justify-content: center;
+        padding-right: 4vw;
+      }
+      main[data-screen="ending"] .panel {
+        width: min(46%, 430px);
+        max-height: 90vh;
+      }
+    }
   </style>
   <div id="sky"></div>
   <canvas aria-label="Montaña de Hibana"></canvas>

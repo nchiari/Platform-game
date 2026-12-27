@@ -68,3 +68,24 @@ for (let n = 0; n < 20; n++) {
 }
 console.log("Total", stars);
 assert.equal(stars, 60);
+
+// El recorrido previsto no debe cambiar la partida, incluso al dividir el salto.
+let sample = level(10);
+launch(sample, 126, 95);
+for (let i = 0; i < 42; i++) tick(sample);
+const snapshot = structuredClone(sample);
+const path = predict(sample, 126, 95);
+assert.deepEqual(sample, snapshot);
+assert(launch(sample, 126, 95));
+assert(!launch(sample, 220, 150));
+let result;
+for (let i = 0; i < 240 && !result; i++) result = tick(sample);
+assert.equal(path.at(-1).event, result);
+assert.equal(sample.p.x, path.at(-1).x);
+assert.equal(sample.p.y, path.at(-1).y);
+assert(sample.echo === null);
+revive(sample);
+assert.equal(sample.p.ground, 0);
+assert(sample.p.ready);
+assert.equal(sample.falls, 1);
+console.log("Prediction, one-use ember and respawn passed");
