@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="es">
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+  />
+  <meta name="theme-color" content="#071e30" />
+  <title>Hibana · La última brasa</title>
+  <style>
+    @font-face {
+      font-family: Pixel;
+      src: url(pixelify-sans-latin-700-normal.woff2);
+    }
+    * {
+      box-sizing: border-box;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #072439;
+      color: #fff4ce;
+      font-family: Pixel, monospace;
+    }
+    #sky,
+    canvas,
+    main {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    #sky {
+      background: url(valley.png) center center/cover;
+      transition: filter 0.8s;
+    }
+    canvas {
+      image-rendering: pixelated;
+    }
+    main {
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+      font-size: clamp(16px, min(5vw, 3vh), 23px);
+    }
+    button {
+      cursor: pointer;
+      pointer-events: auto;
+      font: inherit;
+      color: inherit;
+      background: #0a2b3c;
+      border: 0;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45em;
+      box-shadow:
+        inset 0 0 0 2px #42706d,
+        0 0 0 3px #051929,
+        0 5px #051929;
+      min-height: 44px;
+      min-width: 44px;
+      border-radius: 4px;
+      transition: transform 0.1s;
+    }
+    button:hover:not(:disabled) {
+      filter: brightness(1.16);
+    }
+    button:active {
+      transform: translateY(3px);
+    }
+    button:disabled {
+      opacity: 0.52;
+      cursor: default;
+    }
+    .primary {
+      font-size: 1.26em;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: #fffbdb;
+      background: #ec492a;
+      box-shadow:
+        inset 0 3px #ffae57,
+        inset 0 -4px #ac2021,
+        inset 0 0 0 2px #ff7536,
+        0 0 0 3px #421831,
+        0 5px #421831,
+        0 0 0 5px #ffd385,
+        0 7px #ffd385,
+        0 11px #091a2b;
+      text-shadow: 0 3px #9f2423;
+      padding: 0.45em 1.4em;
+    }
+    svg {
+      width: 1.15em;
+      height: 1.15em;
+      fill: currentColor;
+    }
+    .corner {
+      position: absolute;
+      top: calc(18px + env(safe-area-inset-top));
+      right: 5%;
+      font-size: 22px;
+    }
+    .menu {
+      position: absolute;
+      bottom: max(calc(env(safe-area-inset-bottom) + 22px), 7%);
+      display: flex;
+      align-items: center;
+      flex-direction: column;
+      gap: clamp(21px, 4vh, 34px);
+    }
+    .link {
+      background: transparent;
+      box-shadow: none;
+      text-shadow: 0 2px #051929;
+      letter-spacing: 0.06em;
+      font-size: 0.86em;
+    }
+    .panel {
+      pointer-events: auto;
+      max-height: 92%;
+      overflow: auto;
+      touch-action: pan-y;
+      width: min(90%, 420px);
+      background: #081f30f7;
+      border: 2px solid #efb065;
+      box-shadow:
+        0 0 0 5px #071a29,
+        0 9px #041621;
+      padding: 1.3em 1em;
+      display: grid;
+      justify-items: center;
+      gap: 0.95em;
+    }
+    .panel * {
+      touch-action: pan-y;
+    }
+    h1,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: 1.7em;
+      line-height: 1;
+      color: #ffe1a0;
+    }
+    p {
+      font: 500 clamp(15px, 2.1vh, 18px)/1.5 system-ui;
+      color: #f8ecd5;
+      text-wrap: pretty;
+    }
+    small {
+      color: #ffb461;
+      letter-spacing: 0.12em;
+      font-size: 0.75em;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      width: 100%;
+    }
+    .grid button {
+      min-width: 0;
+      flex-direction: column;
+      gap: 0;
+      min-height: 49px;
+    }
+    .grid span {
+      font-size: 10px;
+      color: #ffba51;
+    }
+    .panel .primary {
+      font-size: 1em;
+      margin: 8px 0;
+    }
+    .row {
+      display: flex;
+      gap: 18px;
+      align-items: center;
+    }
+    .row button {
+      padding: 0 0.7em;
+    }
+    .hud {
+      position: absolute;
+      top: calc(14px + env(safe-area-inset-top));
+      display: flex;
+      align-items: center;
+      width: min(92%, 500px);
+      justify-content: space-between;
+      text-shadow: 0 2px #061826;
+    }
+    .status {
+      background: #071d30e6;
+      padding: 8px 12px;
+      border-radius: 4px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      font-size: 0.9em;
+    }
+    .hint {
+      position: absolute;
+      bottom: calc(15px + env(safe-area-inset-bottom));
+      background: #071c2aeb;
+      padding: 9px 16px;
+      max-width: 92%;
+      border-radius: 4px;
+      font: 600 clamp(13px, 1.9vh, 17px)/1.35 system-ui;
+    }
+    @media (max-height: 500px) {
+      .menu {
+        flex-direction: row;
+        bottom: 6%;
+      }
+      .hint {
+        right: 1%;
+        max-width: 40%;
+        bottom: 3%;
+      }
+      .panel {
+        padding: 0.8em;
+        gap: 0.7em;
+      }
+    }
+  </style>
+  <div id="sky"></div>
+  <canvas aria-label="Montaña de Hibana"></canvas>
+  <main></main>
+  <script src="art.js"></script>
+  <script src="world.js"></script>
+  <script src="engine.js"></script>
+  <script src="game.js"></script>
+</html>
