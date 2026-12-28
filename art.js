@@ -194,10 +194,36 @@ function gate(x, y, lit) {
   lamp(-30, -29, 0.61);
   g.restore();
 }
+// Las piedras se desplazan enteras. Solo cambia su ubicación en pantalla.
+const rocks = new Map();
 function rock(x, y, w, h, seed = 0, kind = "") {
+  const region = l && mode !== "ending" ? Math.floor(l.n / 5) : 0;
+  const key = [w, h, seed, kind, region].join(":");
+  let tile = rocks.get(key);
+  if (!tile) {
+    tile = document.createElement("canvas");
+    tile.width = w + 8;
+    tile.height = h + 25;
+    const ctx = tile.getContext("2d");
+    paintRock(w / 2 + 2, 9, w, h, seed, kind, region, (dx, dy, dw, dh, c) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(round(dx), round(dy), round(dw), round(dh));
+    });
+    if (rocks.size >= 32) rocks.delete(rocks.keys().next().value);
+    rocks.set(key, tile);
+  }
+  g.drawImage(tile, round(x - w / 2) - 2, round(y) - 9);
+}
+const grass = [
+  ["#297463", "#78b046", "#d0de69", "#9dd44b"],
+  ["#326693", "#7ca9e9", "#f4f7ff", "#b0cafa"],
+  ["#594578", "#a36bd3", "#ffd0ed", "#c693ff"],
+  ["#783837", "#d65a33", "#ffdc80", "#ff8b54"],
+];
+function paintRock(x, y, w, h, seed, kind, region, box) {
+  const [base, top, edge, blade] = grass[region];
   let left = round(x - w / 2),
-    ice = kind === "c",
-    moving = kind === "m";
+    ice = kind === "c";
   box(left, y, w, 12, ink);
   for (let i = 0; i < w; i += 4) {
     let u = random(seed + i),
@@ -208,17 +234,11 @@ function rock(x, y, w, h, seed = 0, kind = "") {
     box(left + i, y + 4, 4, depth, ink);
     box(left + i, y + 4, 4, depth * 0.7, u > 0.48 ? "#14364a" : "#10283e");
     box(left + i, y + 3, 3, depth * 0.43, v > 0.55 ? "#235458" : "#194051");
-    box(
-      left + i,
-      y + 3,
-      4,
-      3 + u * 5,
-      ice ? "#279eae" : moving ? "#bb4931" : "#297463",
-    );
-    box(left + i, y, 4, 3 + v * 3, ice ? aqua : moving ? "#ff8b38" : "#78b046");
-    box(left + i, y, 4, 2, ice ? cream : moving ? "#ffdc66" : "#d0de69");
+    box(left + i, y + 3, 4, 3 + u * 5, ice ? "#279eae" : base);
+    box(left + i, y, 4, 3 + v * 3, ice ? aqua : top);
+    box(left + i, y, 4, 2, ice ? cream : edge);
     if (v > 0.55 && !ice) {
-      box(left + i, y - u * 5, 1, 5, "#9dd44b");
+      box(left + i, y - u * 5, 1, 5, blade);
       if (u > 0.76) box(left + i - 1, y - u * 6, 3, 2, fire);
     }
     if (h > 40 && v > 0.68) {
@@ -226,19 +246,64 @@ function rock(x, y, w, h, seed = 0, kind = "") {
       box(left + i - 1, y + 7 + u * 27, 3, 3, "#579346");
     }
   }
+  if (ice) {
+    for (let i = 6; i < w - 3; i += 9) {
+      let len = 5 + round(random(seed + i) * 11);
+      box(left + i, y + 8, 4, len, "#28bbcb");
+      box(left + i + 1, y + 11, 2, len, "#99fdff");
+    }
+  }
   if (ice)
     for (let i = 0; i < 5; i++) box(x + i - 2, y + i * 2, 2, 3, "#225079");
-  if (moving)
-    for (let d of [-1, 1])
-      for (let i = 0; i < 4; i++)
-        box(x + d * (6 + i), y + 5 + i, 2, 7 - 2 * i, cream);
+}
+// Los topes muestran hasta dónde se desplaza el centro de la barca.
+function ferry(x, y, w, center) {
+  for (let i = -30; i <= 30; i += 5) box(center + i, y + 22, 2, 1, "#fff2b991");
+  for (let d of [-1, 1]) star(center + 30 * d, y + 22, 2, gold);
+  const left = x - w / 2;
+  box(left, y, w, 12, ink);
+  box(left + 3, y + 2, w - 6, 7, "#9c3928");
+  box(left, y, w, 3, "#ffd175");
+  for (let i = 5; i < w - 3; i += 9) box(left + i, y + 1, 2, 8, "#4a2633");
+  box(x - 11, y + 3, 22, 9, ink);
+  for (let d of [-1, 1]) {
+    for (let i = 0; i < 4; i++)
+      box(x + d * (4 + i), y + 4 + i, 2, 7 - 2 * i, cream);
+    const a = x + d * (w / 2 - 6);
+    box(a - 2, y + 9, 4, 6, ink);
+    glow(a, y + 17, 13, "#ff752288");
+    box(a - 4, y + 13, 8, 9, ink);
+    box(a - 3, y + 14, 6, 6, fire);
+    box(a - 2, y + 14, 4, 6, gold);
+    box(a - 1, y + 15, 2, 4, cream);
+  }
 }
 function motes() {
+  const active =
+    mode === "play" ||
+    mode === "story" ||
+    mode === "fall" ||
+    mode === "clear" ||
+    mode === "pause";
+  const wind = active ? l.wind : 0;
+  const region = active ? Math.floor(l.n / 5) : 0;
   for (let i = 0; i < W * 0.16; i++) {
     let x = (random(i + 88) * W + t * (6 + (i % 15))) % W,
       y = (random(i + 155) * H + t * (7 + (i % 8)) + 10 * sin(t + i) + H) % H;
+    if (wind) {
+      x =
+        (((random(i + 88) * W + t * wind * (0.8 + (i % 8) * 0.17)) % W) + W) %
+        W;
+      if (i % 5 === 0) {
+        box(x, y, -Math.sign(wind) * 16, 1, "#f6f5cc52");
+        box(x, y, -Math.sign(wind) * 5, 1, "#f6f5cca5");
+      }
+    }
+    if (region === 3) y = H - y;
     g.globalAlpha = 0.62 + 0.35 * sin(t * 2 + i);
-    if (l?.n >= 5 && l.n < 10) {
+    if (region === 2) {
+      star(x, y, i % 4 ? 1 : 2, "#ffdafa");
+    } else if (region === 1) {
       box(x, y, 2, 2, cream);
     } else if (i % 3 === 0) {
       box(x, y, 4, 2, fire);
@@ -379,4 +444,20 @@ function epilogue(id, elapsed) {
     g.restore();
   }
   motes();
+}
+
+// Dos marcas laterales y un indicador elevado dejan el destino visible
+// cuando un pulgar cubre el centro de la plataforma.
+function landingMarker(x, y, c) {
+  glow(x, y, 22, c + "88");
+  star(x, y, 7, c);
+  for (const side of [-1, 1]) {
+    const edge = x + side * 31;
+    box(edge - 2, y - 8, 5, 13, ink);
+    box(edge - 1, y - 7, 3, 11, c);
+    box(edge - (side > 0 ? 8 : 1), y + 1, 10, 3, c);
+  }
+  const top = y - 49 + sin(t * 5) * 3;
+  for (let i = 0; i < 6; i++) box(x - 8 + i, top + i * 2, 17 - i * 2, 4, ink);
+  for (let i = 0; i < 6; i++) box(x - 6 + i, top + 1 + i * 2, 13 - i * 2, 2, c);
 }

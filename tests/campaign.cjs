@@ -61,11 +61,24 @@ const routes = require("./routes.cjs");
           "aterrizaje " + n + "/" + i,
         );
       }
+      assert.equal(
+        await page.evaluate(
+          () => JSON.parse(localStorage.hibana1).best[l.n].stars,
+        ),
+        3,
+        "guardado al cruzar la puerta",
+      );
       const count = await page.evaluate(() => {
         for (let k = 0; k < 18; k++) frame(last + 50);
         return total();
       });
       assert.equal(count, (n + 1) * 3, "luces en " + n);
+      assert(
+        await page.evaluate(() =>
+          document.querySelector("aside p")?.textContent.includes(journal[l.n]),
+        ),
+        "carta " + n,
+      );
       if (n % 5 === 4) {
         await click("read" + Math.floor(n / 5));
         assert.equal(await page.evaluate(() => mode), "memory");

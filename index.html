@@ -390,6 +390,32 @@
         padding: 0.75em;
       }
     }
+    .assist {
+      padding: 0 0.8em;
+      font-size: 0.88em;
+      color: #ffda83;
+    }
+    aside {
+      background: #143445;
+      padding: 0.55em 0.8em;
+      border-left: 3px solid #e4ae6c;
+      text-align: left;
+      width: 100%;
+    }
+    aside p {
+      font-size: clamp(14px, 1.9vh, 17px);
+      margin-top: 4px;
+    }
+    aside small {
+      font-size: 0.7em;
+    }
+    @media (max-height: 685px) {
+      main[data-screen="win"] .panel,
+      main[data-screen="story"] .panel {
+        padding: 0.85em;
+        gap: 0.6em;
+      }
+    }
   </style>
   <div id="sky"></div>
   <canvas aria-label="Montaña de Hibana"></canvas>

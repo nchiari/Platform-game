@@ -1,8 +1,19 @@
 const fs = require("node:fs"),
   assert = require("node:assert/strict");
-const { level, tick, launch, pos, stages, dt, predict, revive } = new Function(
+const {
+  level,
+  tick,
+  launch,
+  pos,
+  stages,
+  dt,
+  predict,
+  revive,
+  planJump,
+  targetX,
+} = new Function(
   ["world.js", "engine.js"].map((x) => fs.readFileSync(x, "utf8")).join("\n") +
-    "\nreturn {level,tick,launch,pos,stages,dt,predict,revive}",
+    "\nreturn {level,tick,launch,pos,stages,dt,predict,revive,planJump,targetX}",
 )();
 function simulate(l, j, wait, boost, offset) {
   let dest = l.pads[j];
@@ -96,3 +107,40 @@ assert.equal(sample.falls, 1);
 console.log("Prediction, one-use ember and respawn passed");
 
 module.exports = routes;
+
+// Compara la guía de dos tramos con dos impulsos reales en todas las alturas.
+let previews = 0;
+for (let n = 1; n < stages.length; n++) {
+  const template = level(n);
+  for (let i = 1; i < template.pads.length; i++) {
+    const pad = template.pads[i],
+      previous = template.pads[i - 1];
+    if (pad.y - previous.y <= 121.5) continue;
+    for (let time of [0, 0.5, 2, 5.1]) {
+      const state = level(n);
+      state.time = time;
+      Object.assign(state.p, {
+        x: pos(previous, time),
+        y: previous.y,
+        ground: i - 1,
+      });
+      const target = { pad: i, x: targetX(pad, time, previous.y), y: pad.y };
+      const original = structuredClone(state);
+      const guide = planJump(state, target);
+      assert.deepEqual(state, original);
+      launch(state, target.x, target.y);
+      let event;
+      while (state.p.vy > 0 && !event) event = tick(state);
+      if (event) {
+        assert.equal(guide.dots.at(-1).event, event);
+        continue;
+      }
+      assert.deepEqual(guide.apex, state.p);
+      launch(state, targetX(pad, state.time, state.p.y), pad.y);
+      for (let k = 0; k < 230 && !event; k++) event = tick(state);
+      assert.deepEqual(guide.second.at(-1), { ...state.p, event });
+      previews++;
+    }
+  }
+}
+console.log("Validated two-part forecasts", previews);

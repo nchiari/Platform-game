@@ -429,3 +429,27 @@ const memories = [
     "El primer invierno encendí el sol con una astilla de la mesa. El segundo, con la mesa. El tercero ya no me acordaba de dónde comíamos. Si aún hay alguien en esa cocina, dile que guarde las sillas.",
   ],
 ];
+
+// El hermano escribe una línea por cada puerta que ve encenderse desde casa.
+const journal = [
+  "Te vi salir con la bufanda al revés. No me dio tiempo a avisarte.",
+  "Encontré una huella de ceniza en el aire. Puse mi pata encima.",
+  "Cuando tocaste la campana, aquí se movió una cucharita.",
+  "Solté mi barquito río arriba. Lleva una caja de cerillas.",
+  "Si ves a alguien con un diente mellado, dile que la echo de menos.",
+  "El hielo cruje cuando sueño contigo. Hoy se abrió una ventana.",
+  "Le prometí al despertador que mañana sí me levantaría.",
+  "Quemé el pan. Dejé que el humo subiera para que olieras la casa.",
+  "Esta vez marqué el camino de vuelta. Me gasté dos cuchillos.",
+  "Le pregunté a la abuela cuántas veces habías subido. Puso otra olla al fuego.",
+  "Hoy me enseñó a contar los inviernos por los cuencos que faltan.",
+  "Me dibujé la cara en el dorso de la mano, por si la necesitas.",
+  "Ya sé quién me remendaba los calcetines mientras dormía.",
+  "Antes de irte dejaste dos huellas en el umbral. Una tardó en enfriarse.",
+  "Si no reconoces la casa, busca la única chimenea que echa humo de pan.",
+  "¿Te acuerdas de la canción del remo? Sigo sin saber cómo termina.",
+  "Una luz acaba de entrar por la ventana. Sabía mi nombre entero.",
+  "Los vecinos han salido con tazas para atrapar las luces. Les he dado las buenas.",
+  "Puse dos platos en la mesa. La abuela trajo otro para mí.",
+  "He dejado la puerta entornada. Empuja con el hocico, como antes.",
+];

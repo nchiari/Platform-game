@@ -73,8 +73,7 @@ function launch(l, x, y) {
     p.ready = false;
   } else if (l.pads[p.ground].kind === "c") l.pads[p.ground].broken = true;
   // Apunta al cruce descendente de la parábola con la altura indicada.
-  let duration =
-    0.45 + Math.sqrt((2 * (121.5 - clamp(y - p.y, -200, 117))) / 1200);
+  let duration = flightTime(y - p.y);
   p.vx = clamp((x - p.x) / duration - (l.wind * duration) / 2, -320, 320);
   p.dir = Math.sign(p.vx) || p.dir;
   p.vy = 540;
@@ -184,13 +183,22 @@ function revive(l) {
   });
   for (let q of l.pads) q.broken = false;
 }
+function flightTime(rise) {
+  return 0.45 + Math.sqrt((2 * (121.5 - clamp(rise, -200, 117))) / 1200);
+}
+function targetX(pad, time, y) {
+  return pos(pad, time + flightTime(pad.y - y));
+}
+function forecastCopy(l) {
+  return {
+    ...l,
+    echo: l.echo ? { ...l.echo } : null,
+    p: { ...l.p },
+    pads: l.pads.map((a) => ({ ...a })),
+  };
+}
 function predict(l, x, y) {
-  let copy = {
-      ...l,
-      echo: l.echo ? { ...l.echo } : null,
-      p: { ...l.p },
-      pads: l.pads.map((a) => ({ ...a })),
-    },
+  const copy = forecastCopy(l),
     points = [];
   if (!launch(copy, x, y)) return points;
   for (let k = 0; k < 230; k++) {
@@ -199,4 +207,28 @@ function predict(l, x, y) {
     if (event) break;
   }
   return points;
+}
+
+// Simula hasta el vértice y vuelve a apuntar desde allí. Las tablas móviles
+// cambian de posición durante ambos tramos, también en la vista previa.
+function longJump(l, target) {
+  const pad = l.pads[target.pad];
+  return !!(
+    pad &&
+    l.p.ready &&
+    l.p.ground >= 0 &&
+    pad.y - l.p.y > 121.5 &&
+    pad.y - l.p.y <= 243
+  );
+}
+function planJump(l, target) {
+  const dots = predict(l, target.x, target.y);
+  if (!longJump(l, target)) return { dots };
+  const future = forecastCopy(l);
+  launch(future, target.x, target.y);
+  while (future.p.vy > 0) if (tick(future, true)) return { dots };
+  const pad = future.pads[target.pad];
+  const x = pad.kind === "m" ? targetX(pad, future.time, future.p.y) : target.x;
+  const second = predict(future, x, pad.y);
+  return { dots: dots.filter((a) => a.vy > 0), apex: future.p, second };
 }

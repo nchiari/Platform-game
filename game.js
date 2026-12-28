@@ -52,6 +52,8 @@ let mode = "home",
   l,
   cam = 0,
   aim = null,
+  pendingLift = false,
+  suspended = false,
   trail = [],
   particles = [],
   delay = 0,
@@ -249,9 +251,9 @@ function map() {
 }
 const tips = [
   "Toca una plataforma para saltar. Mantén y arrastra para ver el arco.",
-  "En el aire, mantén pulsado para crear un apoyo de fuego. Suelta para volver a saltar. Solo una vez por salto.",
+  "El arco dorado muestra tu segundo salto. Cuando brille la brasa, toca otra vez el destino. Puedes activar la pausa en saltos altos desde el menú de pausa.",
   "Aterriza en cada campana para abrir la puerta.",
-  "Las tablas naranjas se desplazan. Apunta un poco más adelante.",
+  "Las tablas con faroles se mueven. Toca una y apuntarás a donde va a estar.",
   "Esquiva las sombras. Las banderas guardan tu avance.",
   "El hielo se rompe al saltar desde él.",
   "",
@@ -261,8 +263,18 @@ tips[10] =
   "Solo tu sombra enciende campanas violetas. Salta hacia una y usa la brasa en pleno vuelo. La sombra seguirá tu primer arco.";
 tips[15] =
   "Tu sombra también recoge luces. Mientras apuntas en el aire, su ruta aparece en violeta.";
+function letter(n) {
+  return save.best[n]?.stars === 3
+    ? "<aside><small>DESDE CASA · " +
+        num(n) +
+        "</small><p>«" +
+        journal[n] +
+        "»</p></aside>"
+    : "";
+}
 function start(n) {
   selected = n;
+  pendingLift = suspended = false;
   l = level(n);
   cam = 0;
   trail = [];
@@ -280,6 +292,7 @@ function start(n) {
       "</h1><p>" +
       l.story +
       "</p>" +
+      letter(n) +
       (tips[n] ? '<p style="color:#80ead7">' + tips[n] + "</p>" : "") +
       (hasRun() && save.run.n === n
         ? button("resume", "Continuar", "primary", "play") +
@@ -318,7 +331,7 @@ function hud() {
       ? " ♫ " + bells.filter((q) => q.lit).length + "/" + bells.length
       : "") +
     (l.wind ? (l.wind > 0 ? " →" : " ←") : "");
-  if (stat.innerHTML !== html && stat.dataset.val !== html) {
+  if (stat.dataset.val !== html) {
     stat.innerHTML = html;
     stat.dataset.val = html;
   }
@@ -343,10 +356,23 @@ function hud() {
     text = "Falta una campana abajo · Pausa para volver";
   if (!text && l.pads[p.ground]?.violet && !l.pads[p.ground].lit)
     text = "Salta en vertical y usa la brasa antes de caer";
+  if (suspended) text = "Toca el destino para usar la brasa";
   if (aim && aim.startY < innerHeight * 0.87)
     text = aim.cancel
       ? "Suelta para cancelar"
       : "↓ Desliza hasta aquí para cancelar";
+  if (aim && !aim.cancel) {
+    const plan = (aim.plan ??= planJump(l, aim));
+    const end = (plan.second || plan.dots).at(-1);
+    if (end?.event === "fall")
+      text = "¡Peligro! Cambia el rumbo o desliza abajo";
+    else if (plan.second && end?.ground === aim.pad)
+      text = save.assist
+        ? "El tiempo se detendrá en la brasa"
+        : "Vuelve a tocar al llegar a la brasa";
+    else if (aim.pad !== undefined && end?.ground !== aim.pad)
+      text = "Fuera de alcance · Desliza abajo para cancelar";
+  }
   hint.classList.toggle("cancel", !!aim?.cancel);
   if (hint.textContent !== text) hint.textContent = text;
   hint.hidden = !text;
@@ -366,6 +392,13 @@ function pause() {
       (l.n ? " La brasa ✦ permite repetirlo en el aire." : "") +
       " Recoge las tres luces y alcanza el portal.</p>" +
       button("play", "Seguir") +
+      button(
+        "assist",
+        save.assist
+          ? "Pausa en saltos altos · Sí"
+          : "Pausa en saltos altos · No",
+        "assist",
+      ) +
       (locked(l) ? button("back", "Volver a la bandera", "link") : "") +
       '<div class="row">' +
       button("restart", "Reiniciar", "") +
@@ -377,7 +410,7 @@ function pause() {
       "</div>",
   );
 }
-function win() {
+function recordWin() {
   let n = l.n,
     k = l.lights.filter((q) => q.got).length,
     b = save.best[n];
@@ -388,6 +421,10 @@ function win() {
   delete save.run;
   save.open = Math.max(save.open, Math.min(19, n + 1));
   persist();
+}
+function win() {
+  const n = l.n,
+    k = l.lights.filter((q) => q.got).length;
   panel(
     "win",
     "<small>PUERTA " +
@@ -404,6 +441,7 @@ function win() {
       " caídas<br>Mejor marca de saltos · " +
       save.best[n].jumps +
       "</p>" +
+      (k === 3 ? letter(n) : "") +
       (chapterLights(Math.floor(n / 5)) === 15
         ? button("read" + Math.floor(n / 5), "◆ Leer recuerdo", "link")
         : "") +
@@ -490,6 +528,7 @@ ui.onclick = (e) => {
     },
     pause,
     back: () => {
+      pendingLift = suspended = false;
       revive(l);
       remember();
       cam = l.p.y;
@@ -503,6 +542,12 @@ ui.onclick = (e) => {
       play();
     },
     next: () => (selected === 19 ? choice() : start(selected + 1)),
+    assist: () => {
+      save.assist = !save.assist;
+      if (!save.assist) suspended = false;
+      persist();
+      pause();
+    },
     calm: () => {
       save.calm = !save.calm;
       persist();
@@ -526,11 +571,20 @@ function burst(x, y, c, count = 14) {
 function update() {
   const p = l.p,
     air = p.ground < 0,
-    lights = l.lights.filter((q) => q.got).length,
+    lights = l.lights.map((q) => q.got),
     check = l.checkpoint;
   let shadowTarget = l.echo && l.pads[l.echo.path[l.echo.index]?.ground];
   let ring = shadowTarget?.kind === "b" && !shadowTarget.lit;
   let event = tick(l);
+  if (event) pendingLift = false;
+  if (pendingLift && p.vy <= 0) {
+    pendingLift = false;
+    if (save.assist && air && p.ready) {
+      suspended = true;
+      sound(720, 0.28, 920);
+      burst(p.x, p.y, gold, 9);
+    }
+  }
   if (ring) {
     sound(1060, 0.74, 840);
     notice("Tu sombra tocó la campana");
@@ -540,9 +594,10 @@ function update() {
     trail.push([p.x, p.y]);
     if (trail.length > 15) trail.shift();
   } else trail.shift();
-  if (l.lights.filter((q) => q.got).length > lights) {
+  const collected = l.lights.filter((a, i) => a.got && !lights[i]);
+  for (const light of collected) {
     sound(950, 0.36, 1650);
-    burst(p.x, p.y + 14, gold);
+    burst(light.x, light.y, gold);
   }
   if (event === "fall") {
     sound(260, 0.46, 45);
@@ -551,7 +606,8 @@ function update() {
     delay = 0.55;
     return;
   }
-  if ((air || ring) && p.ground >= 0 && event !== "win") remember();
+  if ((air || ring || collected.length) && p.ground >= 0 && event !== "win")
+    remember();
   if ((air && event) || event === "win") {
     burst(p.x, p.y, cream, 7);
     let q = l.pads[p.ground];
@@ -564,6 +620,7 @@ function update() {
     } else sound(135, 0.11, 72);
     if (event === "locked") notice("Activa las campanas que faltan");
     if (event === "win") {
+      recordWin();
       mode = "clear";
       delay = 0.74;
       burst(p.x, p.y + 24, gold, 48);
@@ -593,7 +650,8 @@ function scene() {
       continue;
     }
     if (i === l.pads.length - 1) gate(x, y, !locked(l));
-    rock(x, y, pad.w, i === 0 ? 78 : 26, pad.y, pad.kind);
+    if (pad.kind === "m") ferry(x, y, pad.w, sx(pad.x));
+    else rock(x, y, pad.w, i === 0 ? 78 : 26, pad.y, pad.kind);
     if (pad.kind === "b") {
       let c = pad.lit ? aqua : pad.violet ? "#e98bff" : gold;
       if (pad.violet && !pad.lit) {
@@ -616,7 +674,7 @@ function scene() {
     }
   }
   for (let a of l.lights)
-    if (!a.got) {
+    if (!a.got && sy(a.y) > -30 && sy(a.y) < H + 30) {
       let x = sx(a.x),
         y = sy(a.y) + sin(t * 3 + a.x) * 3;
       glow(x, y, 22, "#ffb219ee");
@@ -631,6 +689,7 @@ function scene() {
     let a = foe(e, l.time),
       x = sx(a.x),
       y = sy(a.y);
+    if (y < -32 || y > H + 32) continue;
     glow(x, y, 31, "#df197dcc");
     for (let j = 0; j < 12; j++)
       box(
@@ -666,6 +725,10 @@ function scene() {
       g.restore();
     }
   }
+  if (suspended && !aim) {
+    glow(sx(p.x), sy(p.y), 43, "#ff8a40aa");
+    box(sx(p.x) - 22, sy(p.y), 44, 3, gold);
+  }
   if (!aim && p.ground < 0 && p.ready && Math.abs(p.vy) < 210) {
     let x = sx(p.x),
       y = sy(p.y) + 4;
@@ -685,18 +748,27 @@ function scene() {
       glow(sx(p.x), sy(p.y), 32, "#ff932897");
       box(sx(p.x) - 22, sy(p.y), 44, 3, gold);
     }
-    let dots = (aim.dots ??= predict(l, aim.x, aim.y));
-    if (p.ground >= 0 && p.ready && aim.y - p.y > 121 && dots.length > 13) {
-      let apex = dots[13];
-      ember(sx(apex.x), sy(apex.y) - 10);
+    const { dots, apex, second } = (aim.plan ??= planJump(l, aim));
+    if (second) {
+      let previous = apex;
+      for (const a of second) {
+        if (!a.event && Math.hypot(previous.x - a.x, previous.y - a.y) < 8)
+          continue;
+        previous = a;
+        const x = sx(a.x),
+          y = sy(a.y);
+        box(x - 2, y - 2, 5, 5, "#491731bb");
+        if (a.event) landingMarker(x, y, a.event === "fall" ? fire : gold);
+        else star(x, y, 2, gold);
+      }
+      ember(sx(apex.x), sy(apex.y) - 6, 1.35);
     }
     for (let [i, a] of dots.entries()) {
       let x = sx(a.x),
         y = sy(a.y),
         c = a.event === "fall" ? fire : a.event ? aqua : cream;
       if (a.event) {
-        glow(x, y, 22, c + "88");
-        star(x, y, 8, c);
+        landingMarker(x, y, c);
       } else {
         box(x - 2, y - 2, 5, 5, "#0c182d98");
         box(x - 1, y - 1, 3, 3, c);
@@ -708,7 +780,8 @@ function scene() {
 function point(e) {
   let x = (e.clientX * W) / innerWidth - W / 2 + 180,
     y = H * 0.79 + cam - (e.clientY * H) / innerHeight;
-  for (let pad of l.pads) {
+  let index;
+  for (let [i, pad] of l.pads.entries()) {
     let cx = pos(pad, l.time);
     if (
       !pad.broken &&
@@ -716,18 +789,13 @@ function point(e) {
       Math.abs(pad.y - y) < 30
     ) {
       y = pad.y;
-      if (pad.kind === "m")
-        x = pos(
-          pad,
-          l.time +
-            0.45 +
-            Math.sqrt((2 * (121.5 - clamp(y - l.p.y, -200, 117))) / 1200),
-        );
+      index = i;
+      if (pad.kind === "m") x = targetX(pad, l.time, l.p.y);
       else x = clamp(x, cx - pad.w * 0.36, cx + pad.w * 0.36);
       break;
     }
   }
-  return { x: clamp(x, 10, 350), y, id: e.pointerId };
+  return { x: clamp(x, 10, 350), y, pad: index, id: e.pointerId };
 }
 canvas.onpointerdown = (e) => {
   if (mode !== "play" || aim || e.button !== 0) return;
@@ -743,7 +811,7 @@ canvas.onpointermove = (e) => {
     e.clientY > innerHeight * 0.9 && aim.startY < innerHeight * 0.87;
   next.startY = aim.startY;
   next.shadow = aim.shadow;
-  if (next.x === aim.x && next.y === aim.y) next.dots = aim.dots;
+  if (next.x === aim.x && next.y === aim.y) next.plan = aim.plan;
   aim = next;
 };
 canvas.onpointerup = (e) => {
@@ -755,7 +823,9 @@ canvas.onpointerup = (e) => {
   aim = point(e);
   let p = l.p,
     air = p.ground < 0;
+  pendingLift = longJump(l, aim);
   if (launch(l, aim.x, aim.y)) {
+    suspended = false;
     sound(air ? 510 : 280, 0.23, air ? 1190 : 680);
     burst(p.x, p.y, air ? fire : cream, air ? 19 : 8);
   }
@@ -795,14 +865,15 @@ function frame(now) {
   if (mode === "home") home();
   else if (mode === "ending") epilogue(finale, t - finaleStart);
   else if (l && mode !== "map" && mode !== "memory") {
-    if (mode === "play" && !aim) {
+    if (mode === "play" && !aim && !suspended) {
       const focus =
         l.n === 1 && l.p.ready && l.p.ground < 0 && Math.abs(l.p.vy) < 180;
       acc += d * (focus ? 0.42 : save.calm ? 0.7 : 1);
-      while (acc >= dt && mode === "play") {
+      while (acc >= dt && mode === "play" && !suspended) {
         acc -= dt;
         update();
       }
+      if (suspended) acc = 0;
       cam += (Math.max(0, l.p.y - 50) - cam) * (1 - Math.exp(-7 * d));
     }
     if (mode === "play") hud();
@@ -811,6 +882,7 @@ function frame(now) {
       if (delay <= 0) {
         if (mode === "clear") win();
         else {
+          pendingLift = suspended = false;
           revive(l);
           remember();
           cam = l.p.y;
