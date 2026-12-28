@@ -13,6 +13,8 @@ Una zorra blanca sube a la cima con la última brasa del valle. Cuando cambia de
 - Recoge las tres luces de una puerta para leer una carta de tu hermano. Puedes releerla al abrir la puerta desde el mapa. Cada región guarda un recuerdo. Consigue sus 15 luces para leerlo desde el mapa.
 - Si necesitas más tiempo, en pausa puedes reducir la velocidad al 70 %. El navegador guarda el último aterrizaje estable. Pulsa **Continuar** para volver a él. Empezar otra puerta sustituye esa partida y conserva tus marcas.
 
+En pausa, **Música** cambia solo la banda sonora y **Silenciar** apaga todo el sonido. Si activas la reducción de movimiento del dispositivo, se ocultan las partículas y la estela. Cuando el sistema interrumpe un gesto de puntería, el juego se pausa.
+
 Puedes añadir el juego a la pantalla de inicio. Tras la primera carga completa, los cuatro escenarios y la música quedan disponibles sin conexión en navegadores compatibles con service workers.
 
 ## Desarrollo
@@ -27,7 +29,27 @@ El sitio se publica en Pages desde la raíz de la rama main. No hay compilación
 
 ### Pruebas
 
-Con Node 20 o posterior, ejecuta `node tests/routes.cjs` para comprobar los 20 niveles y las 60 luces. Para las pruebas de interacción, instala Playwright y Chromium, define CHROMIUM con la ruta al ejecutable y ejecuta `node tests/mobile.cjs` con el servidor local activo. Ejecuta también `node tests/campaign.cjs` para recorrer los veinte ascensos con toques de Chromium y el reloj de simulación controlado. Comprueba las luces, las cartas, los cuatro recuerdos y el final secreto. Usa `node tests/assist.cjs` para comprobar que puedes detener un salto alto, cancelar la puntería y retomarlo sin perder la brasa. Los tres scripts de navegador admiten una URL de despliegue como argumento.
+Con Node 20 o posterior, ejecuta `node tests/routes.cjs` para comprobar las rutas de la campaña, las 60 luces y las predicciones de los saltos dobles.
+
+Para las pruebas de navegador, instala Playwright y los motores correspondientes. Con el servidor local activo, ejecuta desde la raíz del repositorio en Bash
+
+```bash
+for engine in chromium webkit; do
+  for test in layout campaign assist mobile offline; do
+    BROWSER="$engine" node "tests/$test.cjs" || exit 1
+  done
+done
+```
+
+Chromium usa `/usr/bin/chromium` por defecto. Ajusta `CHROMIUM` si el ejecutable está en otro directorio. WebKit usa el motor de Playwright. Las pruebas de navegador emulan el tamaño de pantalla y la entrada táctil.
+
+- **layout** revisa los paneles de las 20 puertas en cinco tamaños de pantalla.
+- **campaign** usa toques y un reloj de simulación controlado para comprobar las luces, las cartas, los cuatro recuerdos y el final secreto.
+- **assist** detiene el salto alto, cancela la puntería y lo retoma sin perder la brasa.
+- **mobile** revisa la rotación, el sonido, las interrupciones, el guardado y los tres finales.
+- **offline** inicia un servidor temporal y lo apaga para comprobar la recarga, la música, las solicitudes parciales del audio y el avance guardado.
+
+Los cuatro primeros scripts admiten la URL de Pages como argumento.
 
 ### Recursos
 

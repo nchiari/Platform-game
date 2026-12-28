@@ -1,9 +1,7 @@
-const { chromium } = require("playwright");
+const launchBrowser = require("./browser.cjs");
 const assert = require("node:assert/strict");
 (async () => {
-  let b = await chromium.launch({
-    executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
-  });
+  let b = await launchBrowser();
   try {
     let c = await b.newContext({
       viewport: { width: 390, height: 844 },
@@ -47,6 +45,11 @@ const assert = require("node:assert/strict");
     await p.waitForFunction(() => l.p.ground === 3);
     await tap("pause");
     await tap("calm");
+    await tap("music");
+    assert(await p.evaluate(() => save.noMusic && music.paused && !save.mute));
+    await tap("music");
+    await p.waitForFunction(() => !music.paused && music.currentTime > 0);
+
     await tap("mute");
     await tap("map");
     assert(await p.isEnabled("[data-act=n1]"));
@@ -58,7 +61,9 @@ const assert = require("node:assert/strict");
     await tap("pause");
     await tap("home");
     await p.waitForFunction(() => navigator.serviceWorker.controller);
-    await c.setOffline(true);
+    // WebKit intercepta la navegación antes del service worker cuando se usa
+    // setOffline. tests/offline.cjs apaga un servidor real en ambos motores.
+    if (process.env.BROWSER !== "webkit") await c.setOffline(true);
     await p.reload();
     assert.equal(await p.evaluate(() => save.open), 1);
     await tap("start");
@@ -79,6 +84,23 @@ const assert = require("node:assert/strict");
     await p.mouse.up();
     await tap("play");
     assert.equal(await p.evaluate(() => l.jumps), jumps);
+    // Interrupciones del sistema mientras el jugador está apuntando.
+    await p.mouse.move(192, 310);
+    await p.mouse.down();
+    await p.evaluate(() =>
+      canvas.dispatchEvent(
+        new PointerEvent("pointercancel", { pointerId: aim.id }),
+      ),
+    );
+    await p.mouse.up();
+    await p.waitForSelector("[data-screen=pause]");
+    assert.equal(await p.evaluate(() => l.jumps), jumps);
+    await tap("play");
+    await p.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+    await p.waitForSelector("[data-screen=pause]");
+    assert(await p.evaluate(() => music.paused));
+    await tap("play");
+    assert.equal(await p.evaluate(() => l.p.ground), 3);
     // Una partida de prueba completa permite revisar los epílogos sin saltarse
     // el bloqueo de la tercera opción cuando falta una luz.
     await p.evaluate(() => {
@@ -110,7 +132,7 @@ const assert = require("node:assert/strict");
     await tap("home");
     assert.deepEqual(errors, []);
     console.log(
-      "Touch, air jump, progression, settings, rotation and offline reload passed",
+      "Touch, air jump, progression, settings, rotation and reload passed",
     );
   } finally {
     await b.close();

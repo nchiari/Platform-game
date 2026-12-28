@@ -1,5 +1,5 @@
 // Cada versión se instala de forma atómica. Una partida abierta conserva su versión.
-const version = "hibana-v5";
+const version = "hibana-v6";
 const files = [
   "./",
   "index.html",

@@ -30,12 +30,13 @@ function listen() {
     music.pause();
     return;
   }
-  if (music.paused) music.play().catch(() => {});
+  if (save.noMusic) music.pause();
+  else if (music.paused) music.play().catch(() => {});
   if (!audio && window.AudioContext) audio = new AudioContext();
-  if (audio?.state === "suspended") audio.resume();
+  if (audio && audio.state !== "running") audio.resume().catch(() => {});
 }
 function sound(freq, duration = 0.18, end = freq * 1.6) {
-  if (!audio || save.mute) return;
+  if (!audio || save.mute || document.hidden) return;
   let o = audio.createOscillator(),
     v = audio.createGain(),
     now = audio.currentTime;
@@ -285,7 +286,7 @@ function start(n) {
     "url(" + chapters[Math.floor(n / 5)][0] + ".webp)";
   panel(
     "story",
-    "<small>" +
+    '<div class="tale"><small>' +
       num(n) +
       " / 20</small><h1>" +
       l.name +
@@ -293,12 +294,14 @@ function start(n) {
       l.story +
       "</p>" +
       letter(n) +
+      '</div><div class="chapter-actions">' +
       (tips[n] ? '<p style="color:#80ead7">' + tips[n] + "</p>" : "") +
       (hasRun() && save.run.n === n
         ? button("resume", "Continuar", "primary", "play") +
           button("restart", "Desde el inicio", "link")
         : button("play", "Subir", "primary", "play")) +
-      button("map", "Niveles", "link", "map"),
+      button("map", "Niveles", "link", "map") +
+      "</div>",
   );
 }
 function play() {
@@ -382,31 +385,50 @@ function notice(text) {
   until = t + 2;
 }
 function pause() {
+  const missed =
+    locked(l) &&
+    l.pads.some((pad) => pad.kind === "b" && !pad.lit && pad.y < l.p.y);
+  const tip =
+    l.n >= 10
+      ? "Tu sombra termina el primer salto. Úsala para tocar las campanas violetas."
+      : l.n
+        ? "Para cambiar de rumbo, mantén pulsado en el aire y suelta para usar la brasa."
+        : "Mantén pulsado para ver el salto. Desliza hacia abajo para cancelarlo.";
   panel(
     "pause",
-    "<small>" +
+    '<div class="rest"><small>PUERTA ' +
       num(l.n) +
       " / 20</small><h1>" +
       l.name +
-      "</h1><p>Toca el destino para saltar. Mantén para apuntar." +
-      (l.n ? " La brasa ✦ permite repetirlo en el aire." : "") +
-      " Recoge las tres luces y alcanza el portal.</p>" +
-      button("play", "Seguir") +
+      "</h1><p>" +
+      tip +
+      "</p>" +
+      button("play", "Seguir", "primary", "play") +
+      (locked(l)
+        ? button(
+            "back",
+            l.checkpoint ? "Volver a la bandera" : "Volver a la base",
+            missed ? "link accent" : "link",
+          )
+        : "") +
+      "</div>" +
+      '<div class="options">' +
       button(
         "assist",
-        save.assist
-          ? "Pausa en saltos altos · Sí"
-          : "Pausa en saltos altos · No",
+        "Pausa en saltos altos · " + (save.assist ? "Sí" : "No"),
         "assist",
       ) +
-      (locked(l) ? button("back", "Volver a la bandera", "link") : "") +
-      '<div class="row">' +
+      button("calm", save.calm ? "Velocidad 70%" : "Velocidad 100%", "wide") +
+      button("music", save.noMusic ? "Música · No" : "Música · Sí", "") +
+      button(
+        "mute",
+        save.mute ? "Activar" : "Silenciar",
+        "",
+        save.mute ? "mute" : "sound",
+      ) +
       button("restart", "Reiniciar", "") +
-      button("map", "Niveles", "") +
-      '</div><div class="row">' +
-      button("mute", "", "", save.mute ? "mute" : "sound") +
-      button("calm", save.calm ? "Velocidad 70%" : "Velocidad 100%", "") +
-      button("home", "", "", "home") +
+      button("map", "Niveles", "", "map") +
+      button("home", "Inicio", "link wide", "home") +
       "</div>",
   );
 }
@@ -427,7 +449,7 @@ function win() {
     k = l.lights.filter((q) => q.got).length;
   panel(
     "win",
-    "<small>PUERTA " +
+    '<div class="tale"><small>PUERTA ' +
       num(n) +
       " · " +
       l.name.toUpperCase() +
@@ -442,6 +464,7 @@ function win() {
       save.best[n].jumps +
       "</p>" +
       (k === 3 ? letter(n) : "") +
+      '</div><div class="chapter-actions">' +
       (chapterLights(Math.floor(n / 5)) === 15
         ? button("read" + Math.floor(n / 5), "◆ Leer recuerdo", "link")
         : "") +
@@ -449,7 +472,7 @@ function win() {
       '<div class="row">' +
       button("restart", "Repetir", "link") +
       button("map", "Niveles", "link", "map") +
-      "</div>",
+      "</div></div>",
   );
 }
 function choice() {
@@ -501,6 +524,14 @@ function ending(id) {
 ui.onclick = (e) => {
   let a = e.target.closest("button")?.dataset.act;
   if (!a) return;
+  if (a === "music") {
+    save.noMusic = !save.noMusic;
+    if (!save.noMusic) save.mute = false;
+    persist();
+    listen();
+    pause();
+    return;
+  }
   if (a === "mute") {
     save.mute = !save.mute;
     persist();
@@ -558,6 +589,7 @@ ui.onclick = (e) => {
   else ending(a);
 };
 function burst(x, y, c, count = 14) {
+  if (lowMotion.matches) return;
   for (let i = 0; i < count; i++)
     particles.push({
       x,
@@ -591,7 +623,7 @@ function update() {
     burst(shadowTarget.x, shadowTarget.y + 15, "#e688ff", 28);
   }
   if (air) {
-    trail.push([p.x, p.y]);
+    if (!lowMotion.matches) trail.push([p.x, p.y]);
     if (trail.length > 15) trail.shift();
   } else trail.shift();
   const collected = l.lights.filter((a, i) => a.got && !lights[i]);
@@ -799,6 +831,11 @@ function point(e) {
 }
 canvas.onpointerdown = (e) => {
   if (mode !== "play" || aim || e.button !== 0) return;
+  if (
+    !save.mute &&
+    ((!save.noMusic && music.paused) || audio?.state === "interrupted")
+  )
+    listen();
   if (l.p.ground < 0 && !l.p.ready) return;
   canvas.setPointerCapture(e.pointerId);
   aim = point(e);
@@ -831,8 +868,9 @@ canvas.onpointerup = (e) => {
   }
   aim = null;
 };
-canvas.onpointercancel = (e) => {
-  if (aim?.id === e.pointerId) aim = null;
+// Cuando iOS intercepta un gesto no se debe lanzar ni reanudar la caída.
+canvas.onlostpointercapture = canvas.onpointercancel = (e) => {
+  if (aim?.id === e.pointerId && mode === "play") pause();
 };
 addEventListener("resize", () => {
   if (aim && mode === "play") pause();
@@ -851,13 +889,28 @@ document.addEventListener("visibilitychange", () => {
 addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     if (mode === "play") pause();
-    else if (mode === "pause") play();
-    else menu();
+    else if (mode === "pause") {
+      listen();
+      play();
+    } else menu();
   }
 });
 let last = 0,
   acc = 0;
+// Los menús no necesitan repintarse al ritmo de una pantalla de 120 Hz.
+let previousMode;
 function frame(now) {
+  if (
+    previousMode === mode &&
+    mode !== "play" &&
+    mode !== "fall" &&
+    mode !== "clear" &&
+    now - last < 32
+  ) {
+    requestAnimationFrame(frame);
+    return;
+  }
+  previousMode = mode;
   let d = Math.min(0.05, (now - last) / 1000);
   last = now;
   t += d;

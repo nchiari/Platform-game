@@ -2,6 +2,7 @@ const canvas = document.querySelector("canvas"),
   g = canvas.getContext("2d"),
   ui = document.querySelector("main"),
   sky = document.querySelector("#sky");
+const lowMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let W,
   H,
   t = 0;
@@ -279,6 +280,7 @@ function ferry(x, y, w, center) {
   }
 }
 function motes() {
+  if (lowMotion.matches) return;
   const active =
     mode === "play" ||
     mode === "story" ||
@@ -406,6 +408,7 @@ function home() {
 
 // El último plano cambia con la decisión y queda disponible en el mapa.
 function epilogue(id, elapsed) {
+  if (lowMotion.matches) elapsed = 3;
   const side = W / H > 1.3,
     x = side ? W * 0.25 : W * 0.5,
     y = side ? H * 0.65 : H * 0.32;

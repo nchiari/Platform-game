@@ -1,12 +1,10 @@
-// Reproduce las soluciones con toques de Chromium en una partida limpia.
+// Reproduce las soluciones con toques del navegador en una partida limpia.
 // Avanza el reloj por pasos para que la carga de la máquina no altere el salto.
-const { chromium } = require("playwright");
+const launchBrowser = require("./browser.cjs");
 const assert = require("node:assert/strict");
 const routes = require("./routes.cjs");
 (async () => {
-  const browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
-  });
+  const browser = await launchBrowser();
   try {
     const page = await browser.newPage({
       isMobile: true,
