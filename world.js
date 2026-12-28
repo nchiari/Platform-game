@@ -405,3 +405,27 @@ const stages = [
     -44,
   ],
 ];
+
+// Recuerdos de quienes se quedaron en el valle, en el orden del ascenso.
+const memories = [
+  [
+    "La abuela",
+    "El bolsillo",
+    "Le cosí un bolsillo a la bufanda. Cabía justo una castaña. La mañana de la partida, Hibana me vio guardarla y se echó a reír. «¿Para el viaje?». Para mí, le dije. Me la tienes que traer tostada.",
+  ],
+  [
+    "El hermano",
+    "Cinco minutos",
+    "El río se heló tan deprisa que se me quedó la campana debajo. Le pegué la oreja al hielo. Del otro lado, mi hermana dijo que me levantara. Le pedí cinco minutos más. Era nuestra forma de decir buenos días.",
+  ],
+  [
+    "La sombra",
+    "Puntadas",
+    "Aprendí a escribir al revés viendo sus patas desde abajo. Cuando me tocó bordar la bufanda, tuve que darle la vuelta tres veces. Me sobraba hilo. Quise añadir «Espérame». Me dio vergüenza.",
+  ],
+  [
+    "La primera guardiana",
+    "Una cocina",
+    "El primer invierno encendí el sol con una astilla de la mesa. El segundo, con la mesa. El tercero ya no me acordaba de dónde comíamos. Si aún hay alguien en esa cocina, dile que guarde las sillas.",
+  ],
+];

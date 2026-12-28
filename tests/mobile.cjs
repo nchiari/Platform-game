@@ -53,7 +53,8 @@ const assert = require("node:assert/strict");
     assert(await p.isDisabled("[data-act=n2]"));
     await p.setViewportSize({ width: 844, height: 390 });
     await tap("n1");
-    await tap("play");
+    await tap("resume");
+    assert.equal(await p.evaluate(() => l.p.ground), 3);
     await tap("pause");
     await tap("home");
     await p.waitForFunction(() => navigator.serviceWorker.controller);
@@ -61,8 +62,23 @@ const assert = require("node:assert/strict");
     await p.reload();
     assert.equal(await p.evaluate(() => save.open), 1);
     await tap("start");
-    await tap("play");
     assert.equal(await p.evaluate(() => l.n), 1);
+    assert.equal(await p.evaluate(() => l.p.ground), 3);
+    assert(await p.evaluate(() => save.calm && save.mute));
+    const jumps = await p.evaluate(() => l.jumps);
+    await p.mouse.move(420, 180);
+    await p.mouse.down();
+    await p.mouse.move(420, 380);
+    await p.waitForSelector(".hint.cancel");
+    await p.mouse.up();
+    assert.equal(await p.evaluate(() => l.jumps), jumps);
+    await p.mouse.move(405, 150);
+    await p.mouse.down();
+    await p.setViewportSize({ width: 375, height: 740 });
+    await p.waitForSelector("[data-screen=pause]");
+    await p.mouse.up();
+    await tap("play");
+    assert.equal(await p.evaluate(() => l.jumps), jumps);
     // Una partida de prueba completa permite revisar los epílogos sin saltarse
     // el bloqueo de la tercera opción cuando falta una luz.
     await p.evaluate(() => {

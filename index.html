@@ -272,6 +272,124 @@
         max-height: 90vh;
       }
     }
+    main[data-screen="map"] .panel {
+      gap: clamp(6px, 1.3vh, 14px);
+      width: min(94%, 440px);
+      padding: 12px;
+      max-height: 96%;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    main[data-screen="map"] header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      text-shadow: 0 2px 2px #041624;
+    }
+    main[data-screen="map"] h1 {
+      font-size: 1.35em;
+    }
+    section {
+      width: 100%;
+      background-position: center 53%;
+      background-size: cover;
+      padding: 7px 9px 11px;
+      border-radius: 3px;
+      box-shadow: inset 0 0 0 1px #f9edbe52;
+    }
+    section header {
+      margin-bottom: 9px;
+      font-size: 0.92em;
+    }
+    section b {
+      font-size: 0.8em;
+      color: #ffdf95;
+      background: #05172bbb;
+      padding: 2px 6px;
+    }
+    .grid button {
+      background: #061e33e6;
+      min-height: 46px;
+    }
+    .grid span {
+      height: 13px;
+    }
+    .grid button[aria-current] {
+      background: #c23a23;
+      color: #fff3d6;
+      box-shadow:
+        inset 0 2px #ffd660,
+        0 0 0 2px #ffc657,
+        0 4px #431325;
+    }
+    .grid button:disabled {
+      opacity: 1;
+      color: #9faeb7;
+      background: #031724cf;
+      box-shadow:
+        inset 0 0 0 1px #9ac1be61,
+        0 3px #081927;
+    }
+    .grid button:disabled span {
+      color: inherit;
+    }
+    .hint.cancel {
+      background: #9f2719;
+      outline: 2px solid #ffda7a;
+    }
+    @media (max-height: 640px) {
+      main[data-screen="map"] .panel {
+        padding: 8px;
+      }
+      section {
+        padding: 4px 7px 7px;
+      }
+      section header {
+        margin-bottom: 5px;
+      }
+      .grid {
+        gap: 7px;
+      }
+    }
+    @media (min-width: 680px) and (max-height: 550px) {
+      main[data-screen="map"] .panel {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: min(92%, 820px);
+        column-gap: 12px;
+      }
+      main[data-screen="map"] .panel > header,
+      main[data-screen="map"] .row {
+        grid-column: 1/-1;
+      }
+    }
+
+    .read {
+      position: relative;
+      min-height: 24px;
+      padding: 0 9px;
+      color: #ffe09f;
+      background: #492232;
+      box-shadow: 0 0 0 1px #ffbc60;
+      font-size: 0.87em;
+    }
+    .read::before {
+      content: "";
+      position: absolute;
+      inset: -8px -4px;
+    }
+    .panorama {
+      width: 100%;
+      height: clamp(84px, 18vh, 170px);
+      box-shadow: inset 0 0 0 1px #ffedcb77;
+      background-position: center;
+      background-size: cover;
+    }
+    @media (max-height: 620px) {
+      main[data-screen="memory"] .panel {
+        gap: 0.75em;
+        padding: 0.75em;
+      }
+    }
   </style>
   <div id="sky"></div>
   <canvas aria-label="Montaña de Hibana"></canvas>

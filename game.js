@@ -5,6 +5,7 @@ const icons = {
     "M2 9h4V7h3V5h3V3h2v18h-2v-2H9v-2H6v-2H2zM16 8h2v8h-2zM19 5h2v3h2v8h-2v3h-2z",
   mute: "M2 9h4V7h3V5h4v14H9v-2H6v-2H2zM15 9h3v2h2V9h3v2h-2v2h2v2h-3v-2h-2v2h-3v-2h2v-2h-2z",
   map: "M1 5l7-3 8 3 7-3v17l-7 3-8-3-7 3zm3 2v11l3-1V6zm6-1v11l5 2V8zm8 2v10l3-1V6z",
+  lock: "M6 10V6h2V4h8v2h2v4h3v12H3V10zm3 0h6V7H9zm2 4v5h2v-5z",
   home: "M1 11 12 1l11 10h-3v10h-6v-7h-4v7H4V11z",
 };
 const icon = (k) =>
@@ -89,6 +90,56 @@ function screen(name, html) {
 function panel(name, html) {
   screen(name, '<div class="panel">' + html + "</div>");
 }
+
+const chapters = [
+  ["valley", "El valle de los cedros"],
+  ["frost", "El río dormido"],
+  ["moon", "Las islas del cielo"],
+  ["dusk", "La boca del sol"],
+];
+// Guarda únicamente el último apoyo estable. Las posiciones de los obstáculos
+// se reconstruyen a partir del reloj de simulación.
+function remember() {
+  if (l.p.ground < 0) return;
+  save.run = {
+    n: l.n,
+    stage: JSON.stringify(stages[l.n]),
+    p: { ...l.p },
+    time: l.time,
+    checkpoint: l.checkpoint,
+    jumps: l.jumps,
+    falls: l.falls,
+    pads: l.pads.map((q) => [!!q.broken, !!q.lit]),
+    lights: l.lights.map((q) => q.got),
+  };
+  persist();
+}
+function hasRun() {
+  const r = save.run;
+  return (
+    r &&
+    r.n <= save.open &&
+    stages[r.n] &&
+    r.stage === JSON.stringify(stages[r.n]) &&
+    r.p?.ground >= 0 &&
+    r.p.ground <= stages[r.n][3].length &&
+    r.pads?.length === stages[r.n][3].length + 1 &&
+    r.lights?.length === 3
+  );
+}
+function resume() {
+  const r = save.run;
+  start(r.n);
+  for (const key of ["time", "checkpoint", "jumps", "falls"]) l[key] = r[key];
+  l.p = { ...r.p };
+  l.pads.forEach((q, i) => {
+    [q.broken, q.lit] = r.pads[i];
+  });
+  l.lights.forEach((q, i) => (q.got = r.lights[i]));
+  cam = Math.max(0, l.p.y - 50);
+  play();
+  notice("Puerta " + num(l.n) + " · " + l.name);
+}
 function menu() {
   sky.style.backgroundImage = "";
   l = null;
@@ -96,43 +147,104 @@ function menu() {
     "home",
     button("mute", "", "corner", save.mute ? "mute" : "sound") +
       '<div class="menu">' +
-      button("start", save.open ? "Continuar" : "Jugar", "primary", "play") +
+      button(
+        "start",
+        hasRun() || save.open ? "Continuar" : "Jugar",
+        "primary",
+        "play",
+      ) +
       button("map", "Niveles", "link", "map") +
       "</div>",
   );
 }
-function map() {
+
+function chapterLights(chapter) {
+  return stages
+    .slice(chapter * 5, chapter * 5 + 5)
+    .reduce((sum, _, j) => sum + (save.best[chapter * 5 + j]?.stars || 0), 0);
+}
+function memory(chapter) {
+  if (chapterLights(chapter) !== 15) return;
+  const [who, title, story] = memories[chapter];
+  const fromWin = mode === "win";
   panel(
-    "map",
-    "<small>◆ " +
-      total() +
-      ' / 60</small><h1>La montaña</h1><div class="grid">' +
-      stages
-        .map(
-          (s, i) =>
+    "memory",
+    '<div class="panorama" style="background-image:url(' +
+      chapters[chapter][0] +
+      '.webp)"></div>' +
+      "<small>RECUERDO " +
+      num(chapter) +
+      " · " +
+      who.toUpperCase() +
+      "</small><h1>" +
+      title +
+      "</h1><p>" +
+      story +
+      "</p>" +
+      button(fromWin ? "results" : "map", "Volver"),
+  );
+}
+function map() {
+  const current = hasRun() ? save.run.n : save.open;
+  const regions = chapters
+    .map(([image, name], chapter) => {
+      const first = chapter * 5;
+      const count = chapterLights(chapter);
+      const buttons = stages
+        .slice(first, first + 5)
+        .map(([title], j) => {
+          const i = first + j,
+            best = save.best[i],
+            active = i === current;
+          return (
             '<button data-act="n' +
             i +
             '" ' +
             (i > save.open ? "disabled" : "") +
+            (active ? ' aria-current="step"' : "") +
             ' aria-label="' +
             num(i) +
             " " +
-            s[0] +
+            title +
+            (best ? ", " + best.stars + " luces" : "") +
             '">' +
             num(i) +
             "<span>" +
-            (save.best[i]
-              ? "◆".repeat(save.best[i].stars) +
-                "◇".repeat(3 - save.best[i].stars)
-              : "···") +
-            "</span></button>",
-        )
-        .join("") +
-      "</div>" +
+            (best
+              ? "◆".repeat(best.stars) + "◇".repeat(3 - best.stars)
+              : i > save.open
+                ? icon("lock")
+                : "···") +
+            "</span></button>"
+          );
+        })
+        .join("");
+      return (
+        '<section style="background-image:linear-gradient(90deg,#061828f0,#06182844),url(' +
+        image +
+        '.webp)"><header>' +
+        name +
+        (count === 15
+          ? button("read" + chapter, "Leer ◆", "read")
+          : "<b>◆ " + count + "/15</b>") +
+        '</header><div class="grid">' +
+        buttons +
+        "</div></section>"
+      );
+    })
+    .join("");
+  panel(
+    "map",
+    "<header><h1>La montaña</h1><small>◆ " +
+      total() +
+      " / 60</small></header>" +
+      regions +
+      '<div class="row">' +
       (save.best[19]
         ? button("finals", "Finales · " + save.endings.length + " / 3", "link")
         : "") +
-      button("home", "Inicio", "link", "home"),
+      button("home", "Inicio", "link", "home") +
+      "</div>",
   );
 }
 const tips = [
@@ -158,7 +270,7 @@ function start(n) {
   msg = "";
   until = 0;
   sky.style.backgroundImage =
-    "url(" + ["valley", "frost", "moon", "dusk"][Math.floor(n / 5)] + ".webp)";
+    "url(" + chapters[Math.floor(n / 5)][0] + ".webp)";
   panel(
     "story",
     "<small>" +
@@ -169,11 +281,15 @@ function start(n) {
       l.story +
       "</p>" +
       (tips[n] ? '<p style="color:#80ead7">' + tips[n] + "</p>" : "") +
-      button("play", "Subir", "primary", "play") +
+      (hasRun() && save.run.n === n
+        ? button("resume", "Continuar", "primary", "play") +
+          button("restart", "Desde el inicio", "link")
+        : button("play", "Subir", "primary", "play")) +
       button("map", "Niveles", "link", "map"),
   );
 }
 function play() {
+  acc = 0;
   screen(
     "play",
     '<div class="hud"><div class="status"></div>' +
@@ -227,6 +343,11 @@ function hud() {
     text = "Falta una campana abajo · Pausa para volver";
   if (!text && l.pads[p.ground]?.violet && !l.pads[p.ground].lit)
     text = "Salta en vertical y usa la brasa antes de caer";
+  if (aim && aim.startY < innerHeight * 0.87)
+    text = aim.cancel
+      ? "Suelta para cancelar"
+      : "↓ Desliza hasta aquí para cancelar";
+  hint.classList.toggle("cancel", !!aim?.cancel);
   if (hint.textContent !== text) hint.textContent = text;
   hint.hidden = !text;
 }
@@ -264,6 +385,7 @@ function win() {
     stars: Math.max(k, b?.stars || 0),
     jumps: Math.min(b?.jumps || Infinity, l.jumps),
   };
+  delete save.run;
   save.open = Math.max(save.open, Math.min(19, n + 1));
   persist();
   panel(
@@ -282,6 +404,9 @@ function win() {
       " caídas<br>Mejor marca de saltos · " +
       save.best[n].jumps +
       "</p>" +
+      (chapterLights(Math.floor(n / 5)) === 15
+        ? button("read" + Math.floor(n / 5), "◆ Leer recuerdo", "link")
+        : "") +
       button("next", n === 19 ? "Decidir" : "Siguiente", "primary", "play") +
       '<div class="row">' +
       button("restart", "Repetir", "link") +
@@ -348,20 +473,32 @@ ui.onclick = (e) => {
   listen();
   sound(530, 0.1);
   if (/^n\d+$/.test(a)) return start(+a.slice(1));
+  if (/^read[0-3]$/.test(a)) return memory(+a.at(-1));
   const actions = {
+    results: win,
     home: menu,
     finals: choice,
     map,
-    start: () => start(save.open),
-    play,
+    start: () => (hasRun() ? resume() : start(save.open)),
+    resume,
+    play: () => {
+      if (mode === "story") {
+        delete save.run;
+        persist();
+      }
+      play();
+    },
     pause,
     back: () => {
       revive(l);
+      remember();
       cam = l.p.y;
       trail = [];
       play();
     },
     restart: () => {
+      delete save.run;
+      persist();
       start(selected);
       play();
     },
@@ -414,6 +551,7 @@ function update() {
     delay = 0.55;
     return;
   }
+  if ((air || ring) && p.ground >= 0 && event !== "win") remember();
   if ((air && event) || event === "win") {
     burst(p.x, p.y, cream, 7);
     let q = l.pads[p.ground];
@@ -537,7 +675,7 @@ function scene() {
   }
   if (aim) {
     if (l.n >= 10 && p.ground < 0) {
-      const path = echoPath(l).path;
+      const path = (aim.shadow ??= echoPath(l).path);
       for (let j = 0; j < path.length; j += 5)
         box(sx(path[j].x) - 2, sy(path[j].y) - 2, 5, 5, "#ef89ff");
       let end = path.at(-1);
@@ -547,7 +685,7 @@ function scene() {
       glow(sx(p.x), sy(p.y), 32, "#ff932897");
       box(sx(p.x) - 22, sy(p.y), 44, 3, gold);
     }
-    let dots = predict(l, aim.x, aim.y);
+    let dots = (aim.dots ??= predict(l, aim.x, aim.y));
     if (p.ground >= 0 && p.ready && aim.y - p.y > 121 && dots.length > 13) {
       let apex = dots[13];
       ember(sx(apex.x), sy(apex.y) - 10);
@@ -596,12 +734,24 @@ canvas.onpointerdown = (e) => {
   if (l.p.ground < 0 && !l.p.ready) return;
   canvas.setPointerCapture(e.pointerId);
   aim = point(e);
+  aim.startY = e.clientY;
 };
 canvas.onpointermove = (e) => {
-  if (aim?.id === e.pointerId) aim = point(e);
+  if (aim?.id !== e.pointerId) return;
+  const next = point(e);
+  next.cancel =
+    e.clientY > innerHeight * 0.9 && aim.startY < innerHeight * 0.87;
+  next.startY = aim.startY;
+  next.shadow = aim.shadow;
+  if (next.x === aim.x && next.y === aim.y) next.dots = aim.dots;
+  aim = next;
 };
 canvas.onpointerup = (e) => {
   if (aim?.id !== e.pointerId || mode !== "play") return;
+  if (aim.startY < innerHeight * 0.87 && e.clientY > innerHeight * 0.9) {
+    aim = null;
+    return;
+  }
   aim = point(e);
   let p = l.p,
     air = p.ground < 0;
@@ -614,8 +764,14 @@ canvas.onpointerup = (e) => {
 canvas.onpointercancel = (e) => {
   if (aim?.id === e.pointerId) aim = null;
 };
-addEventListener("resize", () => (aim = null));
+addEventListener("resize", () => {
+  if (aim && mode === "play") pause();
+});
 canvas.oncontextmenu = (e) => e.preventDefault();
+addEventListener("pagehide", () => {
+  if (mode === "play") pause();
+  music.pause();
+});
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     music.pause();
@@ -638,7 +794,7 @@ function frame(now) {
   g.clearRect(0, 0, W, H);
   if (mode === "home") home();
   else if (mode === "ending") epilogue(finale, t - finaleStart);
-  else if (l && mode !== "map") {
+  else if (l && mode !== "map" && mode !== "memory") {
     if (mode === "play" && !aim) {
       const focus =
         l.n === 1 && l.p.ready && l.p.ground < 0 && Math.abs(l.p.vy) < 180;
@@ -656,6 +812,7 @@ function frame(now) {
         if (mode === "clear") win();
         else {
           revive(l);
+          remember();
           cam = l.p.y;
           trail = [];
           play();

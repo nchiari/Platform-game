@@ -22,8 +22,10 @@ function simulate(l, j, wait, boost, offset) {
     if (k === boost) jump();
   }
 }
+const routes = [];
 let stars = 0;
 for (let n = 0; n < 20; n++) {
+  routes.push([]);
   let l = level(n),
     event;
   for (let j = 1; j < l.pads.length; j++) {
@@ -36,7 +38,9 @@ for (let n = 0; n < 20; n++) {
         : n
           ? [0, 52, 30, 70]
           : [0]) {
-        for (let offset of [0, 20, -20, 32, -32]) {
+        for (let offset of l.pads[j].kind === "m"
+          ? [0]
+          : [0, 20, -20, 32, -32]) {
           let c = structuredClone(l);
           let e = simulate(c, j, wait, boost, offset);
           if (!e || (c.pads[j].violet && !c.pads[j].lit)) continue;
@@ -48,6 +52,7 @@ for (let n = 0; n < 20; n++) {
             score = value;
             result = c;
             event = e;
+            routes[n][j - 1] = { wait, boost, offset };
           }
           if (c.lights.every((a) => a.y > c.p.y + 70 || a.got)) break outer;
         }
@@ -89,3 +94,5 @@ assert.equal(sample.p.ground, 0);
 assert(sample.p.ready);
 assert.equal(sample.falls, 1);
 console.log("Prediction, one-use ember and respawn passed");
+
+module.exports = routes;
